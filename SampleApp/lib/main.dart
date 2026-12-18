@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'api_key.dart';
 
 /// The shared sample defaults set — identical across every AppSpike sample
-/// app, so the docs and the automated sample tests can treat all platforms
-/// the same way. In-app defaults are served until a fetched template is
-/// activated, and as a fallback for keys the template does not define. The
-/// four keys also cover every accepted value type: String, bool, int and
-/// double (values are persisted natively in their string form).
+/// app, so the docs can treat all platforms the same way. In-app defaults
+/// are served until a fetched template is activated, and as a fallback for
+/// keys the template does not define. The four keys also cover every
+/// accepted value type: String, bool, int and double (values are persisted
+/// natively in their string form).
 const Map<String, dynamic> kSampleDefaults = <String, dynamic>{
   'welcome_message': 'Hello from defaults',
   'feature_enabled': false,
