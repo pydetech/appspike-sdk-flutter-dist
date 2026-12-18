@@ -29,6 +29,10 @@ String sourceLabel(ValueSource source) => switch (source) {
       ValueSource.valueStatic => '(static)',
     };
 
+/// Bumped whenever the active config may have changed, so an open All
+/// Key/Values screen shows the new values (after the session-ready fetch).
+final ValueNotifier<int> configRevision = ValueNotifier<int>(0);
+
 String settingsLabel(RemoteConfigSettings settings) =>
     'min fetch interval=${settings.minimumFetchInterval.inSeconds}s '
     'fetch timeout=${settings.fetchTimeout.inSeconds}s';
@@ -60,19 +64,41 @@ class RemoteConfigScreen extends StatefulWidget {
 
 class _RemoteConfigScreenState extends State<RemoteConfigScreen> {
   final AppSpikeRemoteConfig _remoteConfig = AppSpikeRemoteConfig.instance;
-  final TextEditingController _signalKeyController =
-      TextEditingController(text: 'tier');
-  final TextEditingController _signalValueController =
-      TextEditingController(text: 'silver');
+  final TextEditingController _signalKeyController = TextEditingController(
+    text: 'tier',
+  );
+  final TextEditingController _signalValueController = TextEditingController(
+    text: 'silver',
+  );
   String _status = 'Press Initialize to start.';
   bool _busy = false;
   bool _initialized = false;
+  SessionReadyListenerRegistration? _sessionReadyRegistration;
+
+  @override
+  void initState() {
+    super.initState();
+    // Registered before initialize, so a session that arrives later (from
+    // the SDK's own retry after an offline start) is never missed. It runs
+    // once, when the SDK has a session: fetch then, as a real app would.
+    _sessionReadyRegistration = AppSpike.instance.addOnSessionReadyListener(
+      _onSessionReady,
+    );
+  }
 
   @override
   void dispose() {
+    _sessionReadyRegistration?.remove();
     _signalKeyController.dispose();
     _signalValueController.dispose();
     super.dispose();
+  }
+
+  void _onSessionReady() {
+    if (!mounted) return;
+    // _run refreshes the screen (the session line, All Key/Values, Info)
+    // when the fetch ends.
+    _run('fetchAndActivate', _remoteConfig.fetchAndActivate);
   }
 
   Future<void> _run(String label, Future<Object?> Function() action) async {
@@ -82,16 +108,21 @@ class _RemoteConfigScreenState extends State<RemoteConfigScreen> {
     });
     try {
       final result = await action();
-      setState(() => _status = '$label → ${result ?? 'done'}');
+      if (mounted) setState(() => _status = '$label → ${result ?? 'done'}');
     } on RemoteConfigThrottledException {
-      setState(() => _status = '$label → throttled (see config settings)');
+      _setStatus('$label → throttled (see config settings)');
     } on RemoteConfigFetchException catch (exception) {
-      setState(() => _status = '$label → ${exception.message}');
+      _setStatus('$label → ${exception.message}');
     } on ArgumentError catch (error) {
-      setState(() => _status = '$label → ${error.message}');
+      _setStatus('$label → ${error.message}');
     } finally {
-      setState(() => _busy = false);
+      if (mounted) setState(() => _busy = false);
+      configRevision.value++;
     }
+  }
+
+  void _setStatus(String status) {
+    if (mounted) setState(() => _status = status);
   }
 
   Future<void> _initialize() => _run('initialize', () async {
@@ -101,17 +132,22 @@ class _RemoteConfigScreenState extends State<RemoteConfigScreen> {
           return 'no API key — replace YOUR_API_KEY in lib/api_key.dart';
         }
         await _remoteConfig.setDefaults(kSampleDefaults);
-        final result = await AppSpike.instance.initialize(
+        final initialize = AppSpike.instance.initialize(
           apiKey: appSpikeApiKey,
           modules: <AppSpikeModule>[_remoteConfig],
         );
+        // Resolves once the module has loaded the config stored on the
+        // device, with or without a session: read values after this, never
+        // after the answer of initialize, which can take a while offline.
+        await _remoteConfig.ensureInitialized();
+        if (mounted) setState(() => _initialized = true);
+        configRevision.value++;
+        final result = await initialize;
         if (result is InitResultError) {
+          // Offline, this says the SDK keeps retrying: the session-ready
+          // listener fetches once a retry gets a session.
           return result.message;
         }
-        // Resolves once the module has loaded its persisted state — safe to
-        // read values after this (Firebase parity).
-        await _remoteConfig.ensureInitialized();
-        setState(() => _initialized = true);
         return 'initialized';
       });
 
@@ -127,10 +163,12 @@ class _RemoteConfigScreenState extends State<RemoteConfigScreen> {
   Future<void> _applySampleSettings() => _run('setConfigSettings', () async {
         // Throttling window and per-fetch timeout. fetch() within the
         // minimum interval throws RemoteConfigThrottledException.
-        await _remoteConfig.setConfigSettings(RemoteConfigSettings(
-          minimumFetchInterval: kSampleMinimumFetchInterval,
-          fetchTimeout: kSampleFetchTimeout,
-        ));
+        await _remoteConfig.setConfigSettings(
+          RemoteConfigSettings(
+            minimumFetchInterval: kSampleMinimumFetchInterval,
+            fetchTimeout: kSampleFetchTimeout,
+          ),
+        );
         return settingsLabel(_remoteConfig.settings);
       });
 
@@ -216,10 +254,12 @@ class _RemoteConfigScreenState extends State<RemoteConfigScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: <Widget>[
-          Text(
-            _remoteConfig.getString('welcome_message'),
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
+          // Values are read only once the stored config has loaded.
+          if (_initialized)
+            Text(
+              _remoteConfig.getString('welcome_message'),
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
           const SizedBox(height: 8),
           if (!isApiKeyConfigured)
             Card(
@@ -234,8 +274,15 @@ class _RemoteConfigScreenState extends State<RemoteConfigScreen> {
             ),
           const SizedBox(height: 8),
           Text('Status: $_status'),
-          Text('Last fetch: ${_remoteConfig.lastFetchStatus.name} at '
-              '${_remoteConfig.lastFetchTime}'),
+          Text(
+            AppSpike.instance.isSessionReady
+                ? 'Session ready'
+                : 'No session yet',
+          ),
+          Text(
+            'Last fetch: ${_remoteConfig.lastFetchStatus.name} at '
+            '${_remoteConfig.lastFetchTime}',
+          ),
           _sectionTitle('Fetch & activate'),
           Wrap(
             spacing: 8,
@@ -263,8 +310,10 @@ class _RemoteConfigScreenState extends State<RemoteConfigScreen> {
               FilledButton(
                 onPressed: _busy || !_initialized
                     ? null
-                    : () =>
-                        _run('fetchAndActivate', _remoteConfig.fetchAndActivate),
+                    : () => _run(
+                          'fetchAndActivate',
+                          _remoteConfig.fetchAndActivate,
+                        ),
                 child: const Text('Fetch & Activate'),
               ),
               FilledButton(
@@ -288,9 +337,11 @@ class _RemoteConfigScreenState extends State<RemoteConfigScreen> {
             children: <Widget>[
               OutlinedButton(
                 onPressed: _busy || !_initialized ? null : _applySampleSettings,
-                child: Text('Apply '
-                    '${kSampleMinimumFetchInterval.inSeconds}s / '
-                    '${kSampleFetchTimeout.inSeconds}s'),
+                child: Text(
+                  'Apply '
+                  '${kSampleMinimumFetchInterval.inSeconds}s / '
+                  '${kSampleFetchTimeout.inSeconds}s',
+                ),
               ),
               OutlinedButton(
                 onPressed:
@@ -356,14 +407,16 @@ class _RemoteConfigScreenState extends State<RemoteConfigScreen> {
             ],
           ),
           _sectionTitle('Typed getters'),
-          _typedGetters(),
+          if (_initialized) _typedGetters() else const Text('Not loaded yet'),
           _sectionTitle('All values'),
           OutlinedButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const AllValuesScreen(),
-              ),
-            ),
+            onPressed: !_initialized
+                ? null
+                : () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AllValuesScreen(),
+                      ),
+                    ),
             child: const Text('View All Values'),
           ),
         ],
@@ -394,6 +447,13 @@ class _AllValuesScreenState extends State<AllValuesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: configRevision,
+      builder: (context, _, __) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
     final prefix = _prefixController.text.trim();
     final keys = _remoteConfig.getKeysByPrefix(prefix).toList()..sort();
     final all = _remoteConfig.getAll();
@@ -415,8 +475,10 @@ class _AllValuesScreenState extends State<AllValuesScreen> {
           Expanded(
             child: keys.isEmpty
                 ? const Center(
-                    child: Text('No values — set defaults or fetch and '
-                        'activate first, or clear the filter.'),
+                    child: Text(
+                      'No values — set defaults or fetch and '
+                      'activate first, or clear the filter.',
+                    ),
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.all(8),

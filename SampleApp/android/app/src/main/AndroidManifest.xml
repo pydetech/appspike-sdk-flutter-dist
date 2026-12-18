@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Optional. The AppSpike SDK adds no permission of its own. Where the app holds
+         this one, the SDK retries a failed initialize at once when the network comes
+         back; without it, it retries on its timer alone. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
         android:label="appspike_remote_config_example"
         android:name="${applicationName}"
