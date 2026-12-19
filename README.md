@@ -26,7 +26,7 @@ dependencies:
   appspike_remote_config:
     git:
       url: https://github.com/pydetech/appspike-sdk-flutter-dist.git
-      ref: 1.4.5
+      ref: 1.5.0
 ```
 
 The native binaries ship inside the plugin, so no extra Maven repository,
@@ -163,7 +163,7 @@ dependencies:
   appspike_remote_config:
     git:
       url: https://github.com/pydetech/appspike-sdk-flutter-dist.git
-      ref: 1.4.5
+      ref: 1.5.0
 ```
 
 Only `firebase_remote_config` goes. Drop `firebase_core` as well only if Remote Config was the last Firebase plugin in the app.
@@ -326,7 +326,7 @@ Rules:
      appspike_remote_config:
        git:
          url: https://github.com/pydetech/appspike-sdk-flutter-dist.git
-         ref: 1.4.5
+         ref: 1.5.0
 
 2. Replace all imports of package:firebase_remote_config/firebase_remote_config.dart
    (and package:firebase_core/firebase_core.dart where only Remote Config used it) with:
