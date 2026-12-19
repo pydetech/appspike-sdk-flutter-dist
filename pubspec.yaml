@@ -3,7 +3,7 @@ description: >-
   AppSpike Remote Config for Flutter — a Firebase Remote Config-compatible
   feature-flag and remote configuration SDK. Fetching and on-device
   condition evaluation run in the native AppSpike SDK (iOS + Android).
-version: 1.4.5
+version: 1.5.0
 publish_to: none # distributed via the public dist repo (git dependency), never pub.dev
 homepage: https://github.com/pydetech/appspike-sdk-flutter-dist
 repository: https://github.com/pydetech/appspike-sdk-flutter-dist

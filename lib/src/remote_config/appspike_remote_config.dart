@@ -9,7 +9,7 @@ import 'remote_config_status.dart';
 import 'remote_config_update.dart';
 import 'remote_config_value.dart';
 
-class AppSpikeRemoteConfig implements AppSpikeModule {
+class AppSpikeRemoteConfig with AppSpikeModule {
   AppSpikeRemoteConfig._();
 
   static final AppSpikeRemoteConfig instance = AppSpikeRemoteConfig._();
@@ -26,8 +26,16 @@ class AppSpikeRemoteConfig implements AppSpikeModule {
   RemoteConfigSettings _settings = RemoteConfigSettings.defaults();
 
   @override
+  Future<void> onRegistered() async {
+    _listenForUpdates();
+    try {
+      _applyState(await _platform.ensureInitialized());
+    } on RemoteConfigFetchException {}
+  }
+
+  @override
   Future<void> onSessionReady() async {
-    _updateSubscription ??= _platform.configUpdates.listen(_onNativeUpdate);
+    _listenForUpdates();
     _applyState(await _platform.ensureInitialized());
   }
 
@@ -132,6 +140,10 @@ class AppSpikeRemoteConfig implements AppSpikeModule {
 
   Future<void> reset() async {
     _applyState(await _platform.reset());
+  }
+
+  void _listenForUpdates() {
+    _updateSubscription ??= _platform.configUpdates.listen(_onNativeUpdate);
   }
 
   void _applyState(RemoteConfigState state) {

@@ -3,19 +3,34 @@
 // swift-module-flags: -target x86_64-apple-ios15.0-simulator -enable-objc-interop -enable-library-evolution -swift-version 6 -enforce-exclusivity=checked -O -enable-experimental-feature DebugDescriptionMacro -module-name AppSpikeSDKCore -package-name appspike
 // swift-module-flags-ignorable: -no-verify-emitted-module-interface -interface-compiler-version 6.1.2
 import Foundation
+import Network
 import Swift
 import UIKit
 import _Concurrency
 import _StringProcessing
 import _SwiftConcurrencyShims
+import os
 @_hasMissingDesignatedInitializers final public class AppSpike : @unchecked Swift.Sendable {
   public static let shared: AppSpikeSDKCore.AppSpike
   final public func initialize(apiKey: Swift.String, modules: [any AppSpikeSDKCore.AppSpikeModule] = [], callback: @escaping @Sendable (AppSpikeSDKCore.InitResult) -> Swift.Void)
+  final public var isSessionReady: Swift.Bool {
+    get
+  }
+  @discardableResult
+  final public func addOnSessionReadyListener(_ listener: @escaping () -> Swift.Void) -> AppSpikeSDKCore.SessionReadyListenerRegistration
   final public func deviceContext() -> AppSpikeSDKCore.SessionDeviceContext
   @objc deinit
 }
 public protocol AppSpikeModule : AnyObject, Swift.Sendable {
+  func onRegistered(environment: AppSpikeSDKCore.AppSpikeModuleEnvironment)
   func onSessionReady(session: AppSpikeSDKCore.AppSpikeSession)
+}
+extension AppSpikeSDKCore.AppSpikeModule {
+  public func onRegistered(environment: AppSpikeSDKCore.AppSpikeModuleEnvironment)
+}
+@_hasMissingDesignatedInitializers final public class AppSpikeModuleEnvironment : Swift.Sendable {
+  final public let createSettings: @Sendable (_ suiteName: Swift.String) -> Foundation.UserDefaults
+  @objc deinit
 }
 @_hasMissingDesignatedInitializers final public class AppSpikeSession : @unchecked Swift.Sendable {
   final public let resolveRemoteConfigUrl: @Sendable () async throws -> AppSpikeSDKCore.RemoteConfigUrlResolution
@@ -62,4 +77,8 @@ public struct SessionDeviceContext : Swift.Sendable {
   public let country: Swift.String?
   public let language: Swift.String?
   public init(deviceId: Swift.String?, appId: Swift.String?, platform: Swift.String, appVersion: Swift.String?, appBuild: Swift.String?, country: Swift.String?, language: Swift.String?)
+}
+@_hasMissingDesignatedInitializers final public class SessionReadyListenerRegistration : @unchecked Swift.Sendable {
+  final public func remove()
+  @objc deinit
 }

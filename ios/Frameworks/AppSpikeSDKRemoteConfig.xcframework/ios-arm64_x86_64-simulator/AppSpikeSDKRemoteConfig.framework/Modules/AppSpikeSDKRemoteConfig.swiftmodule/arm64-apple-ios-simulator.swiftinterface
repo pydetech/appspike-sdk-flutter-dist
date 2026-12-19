@@ -17,6 +17,7 @@ extension AppSpikeSDKCore.AppSpike {
 }
 @_hasMissingDesignatedInitializers final public class AppSpikeRemoteConfig : AppSpikeSDKCore.AppSpikeModule, @unchecked Swift.Sendable {
   public static let shared: AppSpikeSDKRemoteConfig.AppSpikeRemoteConfig
+  final public func onRegistered(environment: AppSpikeSDKCore.AppSpikeModuleEnvironment)
   final public func onSessionReady(session: AppSpikeSDKCore.AppSpikeSession)
   final public var lastFetchTime: Foundation.Date? {
     get
@@ -58,6 +59,7 @@ extension AppSpikeSDKCore.AppSpike {
   @discardableResult
   final public func addOnConfigUpdateListener(remoteConfigUpdateCompletion listener: @escaping @Sendable (AppSpikeSDKRemoteConfig.RemoteConfigUpdate?, (any Swift.Error)?) -> Swift.Void) -> AppSpikeSDKRemoteConfig.ConfigUpdateListenerRegistration
   final public func reset()
+  final public func ensureInitialized() async throws
   @objc deinit
 }
 @_hasMissingDesignatedInitializers final public class ConfigUpdateListenerRegistration : Swift.Sendable {
@@ -168,8 +170,14 @@ public struct RemoteConfigInfo : Swift.Sendable {
   public init(key: Swift.String, fallback: T)
 }
 public struct RemoteConfigSettings : Swift.Sendable {
-  public var minimumFetchInterval: Foundation.TimeInterval
-  public var fetchTimeout: Foundation.TimeInterval
+  public var minimumFetchInterval: Foundation.TimeInterval {
+    get
+    set
+  }
+  public var fetchTimeout: Foundation.TimeInterval {
+    get
+    set
+  }
   public init(minimumFetchInterval: Foundation.TimeInterval = 43_200, fetchTimeout: Foundation.TimeInterval = 60)
 }
 public enum RemoteConfigSource : Swift.Sendable {

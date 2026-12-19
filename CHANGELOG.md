@@ -1,5 +1,52 @@
 # Changelog
 
+## 1.5.0
+
+- **Offline start.** A failed `AppSpike.instance.initialize` is no longer
+  the end of it. The native SDK retries it by itself: 2 s after the first
+  failure, then doubling, at most about every 5 minutes. It also tries at
+  once when the device reports the network is back. iOS needs nothing for
+  this. On Android it needs Android 7 or later and an app that already
+  holds the `ACCESS_NETWORK_STATE` permission (the SDK adds no permission),
+  and otherwise the timer alone drives the retries. When a retry gets a
+  session, every module starts with it, without a restart. An API key the
+  server rejects, or an empty key, is not retried. The `InitResultError`
+  message says which case applies.
+- Every `initialize` call now goes to the native SDK. A call while an
+  attempt runs joins it, a call while the SDK waits for its next retry
+  starts an attempt at once, and a call once a session exists returns
+  success at once. Modules passed to a later call start too.
+- New: `AppSpike.instance.isSessionReady`, and
+  `AppSpike.instance.addOnSessionReadyListener(listener)`, which runs the
+  listener once when a session exists (also when a background retry got
+  it). It returns a `SessionReadyListenerRegistration` whose `remove()`
+  cancels it. Fetch Remote Config from it after an offline start.
+- Remote Config serves the last activated config stored on the device
+  before any session. The Dart copy is filled from it as soon as it has
+  loaded after `initialize`. `ensureInitialized()` completes when the
+  stored config has loaded and never waits for a session.
+- Before a session, `fetch()` and `fetchAndActivate()` inside the minimum
+  fetch interval succeed at once. Outside it, during the failure backoff,
+  they are throttled at once. Both are as after a session. Otherwise they
+  wait while an initialize attempt is running. They fetch once it gets a
+  session, and fail when it fails. With no attempt running they fail at
+  once with a `RemoteConfigFetchException` saying no session exists yet,
+  and they are not run later. `lastFetchStatus` does not change.
+  `activate()`, `setDefaults`, `setCustomSignals`, `setConfigSettings` and
+  `reset` work as after a session.
+- `AppSpikeModule` gains `onRegistered()`, with a default body, and is now
+  a mixin class: a custom module can `with AppSpikeModule`. **Breaking for
+  custom modules:** a class that `implements AppSpikeModule` gets no default
+  and must add `Future<void> onRegistered() async {}`, or switch to
+  `with AppSpikeModule`.
+- **Changed, as in Firebase:** the minimum fetch interval is checked before
+  the failure backoff, so a `fetch()` inside it succeeds during the backoff
+  too. `fetchAndActivate()` activates only after its own fetch succeeded:
+  when the backoff refuses the fetch, it throws a
+  `RemoteConfigThrottledException` and activates nothing. Call `activate()`
+  to use the values an earlier fetch stored.
+- Wraps the native AppSpike SDK 1.5.0.
+
 ## 1.4.5
 
 - Re-vendored native binaries at 1.4.5: iOS XCFrameworks and Android AARs.

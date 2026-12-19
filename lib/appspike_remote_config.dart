@@ -3,6 +3,8 @@ library;
 export 'src/core/appspike.dart' show AppSpike;
 export 'src/core/appspike_module.dart'
     show AppSpikeModule, InitResult, InitResultError, InitResultSuccess;
+export 'src/core/session_ready_listener_registration.dart'
+    show SessionReadyListenerRegistration;
 export 'src/remote_config/appspike_remote_config.dart'
     show AppSpikeRemoteConfig;
 export 'src/remote_config/config_update_listener_registration.dart'

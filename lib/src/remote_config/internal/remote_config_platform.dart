@@ -34,12 +34,19 @@ final class RemoteConfigPlatform {
   static const EventChannel _updates = EventChannel(
     'dev.appspike/remote_config/updates',
   );
+  static const EventChannel _sessionReady = EventChannel(
+    'dev.appspike/remote_config/session_ready',
+  );
 
   Stream<Set<String>>? _updateStream;
+  Stream<Object?>? _sessionReadyStream;
 
   Stream<Set<String>> get configUpdates => _updateStream ??= _updates
       .receiveBroadcastStream()
       .map((event) => _asStringSet(event));
+
+  Stream<Object?> get sessionReady =>
+      _sessionReadyStream ??= _sessionReady.receiveBroadcastStream();
 
   Future<({bool success, String? message})> initialize({
     required String apiKey,

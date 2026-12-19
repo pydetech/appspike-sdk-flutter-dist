@@ -1,5 +1,5 @@
 group = "dev.appspike.appspike_remote_config"
-version = "1.4.5"
+version = "1.5.0"
 
 buildscript {
     ext.kotlin_version = "2.3.20"
@@ -52,8 +52,8 @@ kotlin {
 
 dependencies {
     // Vendored AppSpike SDK (obfuscated) — the fetch/evaluation engine.
-    implementation(name: "remote-config-android-1.4.5", ext: "aar")
-    implementation(name: "sdk-core-android-1.4.5", ext: "aar")
+    implementation(name: "remote-config-android-1.5.0", ext: "aar")
+    implementation(name: "sdk-core-android-1.5.0", ext: "aar")
 
     // Transitive dependencies of the vendored AARs (from their POMs).
     // flatDir carries no POM, so these are declared explicitly and

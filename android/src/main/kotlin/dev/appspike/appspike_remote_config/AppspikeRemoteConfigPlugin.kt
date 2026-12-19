@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import dev.appspike.AppSpike
 import dev.appspike.InitResult
+import dev.appspike.SessionReadyListenerRegistration
 import dev.appspike.remoteconfig.AppSpikeRemoteConfig
 import dev.appspike.remoteconfig.ConfigUpdateListenerRegistration
 import dev.appspike.remoteconfig.CustomSignals
@@ -28,6 +29,7 @@ class AppspikeRemoteConfigPlugin :
 
     private lateinit var channel: MethodChannel
     private lateinit var eventChannel: EventChannel
+    private lateinit var sessionReadyChannel: EventChannel
     private lateinit var applicationContext: Context
 
     private val remoteConfig = AppSpikeRemoteConfig
@@ -41,6 +43,28 @@ class AppspikeRemoteConfigPlugin :
     )
     private var eventSink: EventChannel.EventSink? = null
     private var updateRegistration: ConfigUpdateListenerRegistration? = null
+    private var sessionReadyRegistration: SessionReadyListenerRegistration? = null
+
+    private val sessionReadyHandler = object : EventChannel.StreamHandler {
+        override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+            sessionReadyRegistration?.remove()
+            val sink = events ?: return
+            sessionReadyRegistration = AppSpike.addOnSessionReadyListener {
+                mainScope.launch {
+                    try {
+                        sink.success(true)
+                    } catch (error: Throwable) {
+                        Log.e(TAG, "Failed to deliver session ready to Flutter", error)
+                    }
+                }
+            }
+        }
+
+        override fun onCancel(arguments: Any?) {
+            sessionReadyRegistration?.remove()
+            sessionReadyRegistration = null
+        }
+    }
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         applicationContext = binding.applicationContext
@@ -49,18 +73,26 @@ class AppspikeRemoteConfigPlugin :
         eventChannel =
             EventChannel(binding.binaryMessenger, "dev.appspike/remote_config/updates")
         eventChannel.setStreamHandler(this)
+        sessionReadyChannel =
+            EventChannel(binding.binaryMessenger, "dev.appspike/remote_config/session_ready")
+        sessionReadyChannel.setStreamHandler(sessionReadyHandler)
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
+        sessionReadyChannel.setStreamHandler(null)
         updateRegistration?.remove()
         updateRegistration = null
+        sessionReadyRegistration?.remove()
+        sessionReadyRegistration = null
     }
 
     override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
             "initialize" -> initialize(call, result)
+            // Waits for the stored config, never for a session: the native SDK loads it once
+            // `initialize` registered the module, with or without a session.
             "ensureInitialized" -> launchGuarded(result) {
                 remoteConfig.ensureInitialized()
                 result.success(stateMap())

@@ -7,6 +7,7 @@ public class AppspikeRemoteConfigPlugin: NSObject, FlutterPlugin {
     private let remoteConfig = AppSpikeRemoteConfig.shared
     private var updatesSink: FlutterEventSink?
     private var updateRegistration: ConfigUpdateListenerRegistration?
+    private let sessionReadyHandler = SessionReadyStreamHandler()
 
     public static func register(with registrar: FlutterPluginRegistrar) {
         let instance = AppspikeRemoteConfigPlugin()
@@ -21,6 +22,12 @@ public class AppspikeRemoteConfigPlugin: NSObject, FlutterPlugin {
             binaryMessenger: registrar.messenger()
         )
         events.setStreamHandler(instance)
+
+        let sessionReady = FlutterEventChannel(
+            name: "dev.appspike/remote_config/session_ready",
+            binaryMessenger: registrar.messenger()
+        )
+        sessionReady.setStreamHandler(instance.sessionReadyHandler)
     }
 
     public func handle(
@@ -32,9 +39,7 @@ public class AppspikeRemoteConfigPlugin: NSObject, FlutterPlugin {
         case "initialize":
             initialize(arguments, result)
         case "ensureInitialized":
-            // No explicit await hook is needed; onSessionReady has already
-            // built the core by the time initialize's callback fired.
-            result(self.stateMap())
+            ensureInitialized(result)
         case "setDefaults":
             let defaults = arguments["defaults"] as? [String: Any] ?? [:]
             remoteConfig.setDefaults(defaults)
@@ -84,6 +89,19 @@ public class AppspikeRemoteConfigPlugin: NSObject, FlutterPlugin {
                     result(["status": "success"])
                 case .error(let message):
                     result(["status": "error", "message": message])
+                }
+            }
+        }
+    }
+
+    private func ensureInitialized(_ result: @escaping FlutterResult) {
+        Task {
+            do {
+                try await remoteConfig.ensureInitialized()
+                DispatchQueue.main.async { result(self.stateMap()) }
+            } catch {
+                DispatchQueue.main.async {
+                    result(self.fetchError(error))
                 }
             }
         }
@@ -150,8 +168,12 @@ public class AppspikeRemoteConfigPlugin: NSObject, FlutterPlugin {
     private func fetchAndActivate(_ result: @escaping FlutterResult) {
         Task {
             do {
-                let status = try await remoteConfig.fetchAndActivate()
-                let updated = status == .successFetchedFromRemote
+                // The two steps of the native `fetchAndActivate()`, for
+                // `activate()`'s own answer to whether values changed. A
+                // failed fetch, throttled included, throws here and
+                // activates nothing, as on Android.
+                try await remoteConfig.fetch()
+                let updated = await remoteConfig.activate()
                 DispatchQueue.main.async {
                     result(self.stateMap(updated: updated))
                 }
@@ -274,6 +296,27 @@ extension AppspikeRemoteConfigPlugin: FlutterStreamHandler {
 
     public func onCancel(withArguments arguments: Any?) -> FlutterError? {
         updatesSink = nil
+        return nil
+    }
+}
+
+final class SessionReadyStreamHandler: NSObject, FlutterStreamHandler {
+    private var registration: SessionReadyListenerRegistration?
+
+    func onListen(
+        withArguments arguments: Any?,
+        eventSink events: @escaping FlutterEventSink
+    ) -> FlutterError? {
+        registration?.remove()
+        registration = AppSpike.shared.addOnSessionReadyListener {
+            DispatchQueue.main.async { events(true) }
+        }
+        return nil
+    }
+
+    func onCancel(withArguments arguments: Any?) -> FlutterError? {
+        registration?.remove()
+        registration = nil
         return nil
     }
 }

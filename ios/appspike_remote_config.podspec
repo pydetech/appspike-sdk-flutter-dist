@@ -5,7 +5,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'appspike_remote_config'
-  s.version          = '1.4.5'
+  s.version          = '1.5.0'
   s.summary          = 'AppSpike Remote Config for Flutter (iOS).'
   s.description      = <<-DESC
 Firebase Remote Config-compatible remote configuration for Flutter,

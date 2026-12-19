@@ -1,5 +1,6 @@
-// ignore: one_member_abstracts
-abstract interface class AppSpikeModule {
+abstract mixin class AppSpikeModule {
+  Future<void> onRegistered() async {}
+
   Future<void> onSessionReady();
 }
 
