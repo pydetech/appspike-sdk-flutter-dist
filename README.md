@@ -102,7 +102,7 @@ remoteConfig.onConfigUpdated.listen((update) {
 ## Why AppSpike Remote Config?
 
 - **A free, direct replacement for Firebase Remote Config.** The fetch/activate lifecycle and the typed accessors are the same, and nothing meters your fetches. Firebase Remote Config bills $0.06 per 10K fetches past 100K/day. AppSpike Remote Config is free at any scale.
-- **Targeting is evaluated on the device.** Signals (custom signals, country, language, app version) never leave it. The SDK downloads the whole published template once and evaluates conditions locally. Firebase Remote Config evaluates server-side on every fetch.
+- **Targeting is evaluated on the device.** Custom signals never leave it. The SDK downloads the whole published template once and evaluates conditions locally. Firebase Remote Config evaluates server-side on every fetch.
 - **Works offline.** The last activated config keeps serving with no network, and changed signals or crossed time boundaries take effect on the next fetch cycle even offline.
 - **Migration is mechanical.** The public API mirrors `firebase_remote_config`'s Dart surface method-for-method. There is a mapping table below.
 
