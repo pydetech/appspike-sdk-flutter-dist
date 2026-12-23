@@ -344,9 +344,10 @@ Rules:
    - ensureInitialized(), setDefaults(...), setConfigSettings(RemoteConfigSettings(...))
    - setCustomSignals(...), fetch(), activate(), fetchAndActivate()
    - getString/getBool/getInt/getDouble/getValue/getAll
-   - lastFetchTime, lastFetchStatus, settings, onConfigUpdated
+   - lastFetchTime, lastFetchStatus, settings
    - RemoteConfigValue (asString/asBool/asInt/asDouble, source)
    - RemoteConfigSettings, RemoteConfigFetchStatus, ValueSource, RemoteConfigUpdate
+   onConfigUpdated keeps its name and type, and rule 7 says what to change in its listener.
 
 5. Replace Firebase error handling:
    - FirebaseException with code 'throttled' → on RemoteConfigThrottledException
@@ -354,6 +355,11 @@ Rules:
 
 6. Remove any Firebase Analytics or A/B Testing integration code that depends on
    Remote Config — those are Firebase-specific.
+
+7. Firebase's update listener fetches new values by itself. AppSpike's does not: it runs
+   when the app activates values it has fetched. Make sure the app calls
+   fetchAndActivate() when it starts, and add the call where it is missing. Take
+   activate calls out of the listener and keep the rest of its code.
 
 Apply these changes to every file in the project. After migrating, verify with
 `flutter analyze` and run the tests.
