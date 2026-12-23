@@ -108,7 +108,7 @@ remoteConfig.onConfigUpdated.listen((update) {
 
 **Battle tested.** It already serves millions of users in PokeRaid and PokeTrade.
 
-**What Firebase Remote Config still does that we don't:** Google Analytics audience targeting (use custom signals instead) and managed A/B experiment dashboards (run A/B tests with percentage conditions).
+**What Firebase Remote Config still does that we don't:** Google Analytics audience targeting (use custom signals instead), real-time config updates (new values arrive at your app's next fetch), and managed A/B experiment dashboards (run A/B tests with percentage conditions).
 
 ## Migrating from firebase_remote_config
 
