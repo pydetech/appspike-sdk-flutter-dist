@@ -303,7 +303,7 @@ try {
 | `getValue(key)` | `getValue(key)` | Same |
 | `getAll()` | `getAll()` | Same |
 | `lastFetchTime` / `lastFetchStatus` / `settings` | Same | Same |
-| `onConfigUpdated` | `onConfigUpdated` | Identical |
+| `onConfigUpdated` | `onConfigUpdated` | Identical. It fires when your app activates new values, which arrive at the next fetch |
 | `RemoteConfigValue.asString()/asBool()/asInt()/asDouble()` | Same | Same |
 | `RemoteConfigValue.source` (`ValueSource`) | Same | Same |
 | `RemoteConfigSettings` | `RemoteConfigSettings` | Same (Duration fields) |
