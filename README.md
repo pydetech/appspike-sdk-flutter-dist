@@ -255,6 +255,8 @@ remoteConfig.getAll();
 remoteConfig.onConfigUpdated.listen((update) => print(update.updatedKeys));
 ```
 
+Firebase's update listener fetches new values by itself. AppSpike's does not: it runs when your app activates values it has fetched. Make sure your app calls `fetchAndActivate()` when it starts. Take `activate()` calls out of the listener and keep the rest of its code.
+
 **8. Custom signals.** The Firebase call compiles verbatim.
 
 ```dart
