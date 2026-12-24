@@ -108,7 +108,7 @@ remoteConfig.onConfigUpdated.listen((update) {
 
 **Battle tested.** It already serves millions of users in PokeRaid and PokeTrade.
 
-**What Firebase Remote Config still does that we don't:** Google Analytics audience targeting (use custom signals instead), real-time config updates (new values arrive at your app's next fetch), and managed A/B experiment dashboards (run A/B tests with percentage conditions).
+**What Firebase Remote Config still does that we don't:** Google Analytics audience targeting (use custom signals instead) and managed A/B experiment dashboards (run A/B tests with percentage conditions).
 
 ## Migrating from firebase_remote_config
 
@@ -133,7 +133,7 @@ Move your config template in the console first. After that the value API is iden
 | Price at scale | 100K fetches/day free, then $0.06 per 10K | Free, no fetch metering |
 | Config import | ❌ No import path from other providers | ✅ Import from a Firebase file |
 | Version history & rollback | ✅ | ✅ |
-| Real-time config updates | ✅ Real-time Remote Config | New values arrive at the app's next fetch |
+| Real-time config updates | ✅ Real-time Remote Config | ✅ (push setup required) |
 | A/B testing | ✅ Firebase A/B Testing | ✅ Via percentage conditions |
 | Analytics audience targeting | ✅ Google Analytics audiences | ❌ Use custom signals instead |
 
