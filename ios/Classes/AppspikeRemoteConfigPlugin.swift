@@ -86,9 +86,11 @@ public class AppspikeRemoteConfigPlugin: NSObject, FlutterPlugin {
             DispatchQueue.main.async {
                 switch initResult {
                 case .success:
-                    result(["status": "success"])
+                    result(withDeviceContext(["status": "success"]))
                 case .error(let message):
-                    result(["status": "error", "message": message])
+                    result(
+                        withDeviceContext(["status": "error", "message": message])
+                    )
                 }
             }
         }
@@ -120,7 +122,7 @@ public class AppspikeRemoteConfigPlugin: NSObject, FlutterPlugin {
         Task {
             do {
                 try await remoteConfig.setCustomSignals(customSignals)
-                DispatchQueue.main.async { result(nil) }
+                DispatchQueue.main.async { result(withDeviceContext([:])) }
             } catch {
                 DispatchQueue.main.async {
                     result(self.fetchError(error))
@@ -211,7 +213,7 @@ public class AppspikeRemoteConfigPlugin: NSObject, FlutterPlugin {
         if let updated {
             map["updated"] = updated
         }
-        return map
+        return withDeviceContext(map)
     }
 
     private func statusName(_ status: RemoteConfigFetchStatus) -> String {
@@ -243,10 +245,10 @@ public class AppspikeRemoteConfigPlugin: NSObject, FlutterPlugin {
             return FlutterError(
                 code: "throttled",
                 message: throttled.message,
-                details: [
+                details: withDeviceContext([
                     "throttleEndTimeMillis":
                         NSNumber(value: throttleEndTimeMillis(throttled))
-                ]
+                ])
             )
         }
         let message =
@@ -255,7 +257,7 @@ public class AppspikeRemoteConfigPlugin: NSObject, FlutterPlugin {
         return FlutterError(
             code: "fetch_failed",
             message: message,
-            details: nil
+            details: withDeviceContext([:])
         )
     }
 
@@ -309,7 +311,7 @@ final class SessionReadyStreamHandler: NSObject, FlutterStreamHandler {
     ) -> FlutterError? {
         registration?.remove()
         registration = AppSpike.shared.addOnSessionReadyListener {
-            DispatchQueue.main.async { events(true) }
+            DispatchQueue.main.async { events(withDeviceContext([:])) }
         }
         return nil
     }
@@ -319,4 +321,19 @@ final class SessionReadyStreamHandler: NSObject, FlutterStreamHandler {
         registration = nil
         return nil
     }
+}
+
+func withDeviceContext(_ answer: [String: Any]) -> [String: Any] {
+    let context = AppSpike.shared.deviceContext()
+    var map = answer
+    map["deviceContext"] = [
+        "deviceId": context.appSpikeId as Any? ?? NSNull(),
+        "appId": context.appId as Any? ?? NSNull(),
+        "platform": context.platform,
+        "appVersion": context.appVersion as Any? ?? NSNull(),
+        "appBuild": context.appBuild as Any? ?? NSNull(),
+        "country": context.country as Any? ?? NSNull(),
+        "language": context.language as Any? ?? NSNull(),
+    ]
+    return map
 }

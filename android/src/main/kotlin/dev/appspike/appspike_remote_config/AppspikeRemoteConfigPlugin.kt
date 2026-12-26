@@ -52,7 +52,7 @@ class AppspikeRemoteConfigPlugin :
             sessionReadyRegistration = AppSpike.addOnSessionReadyListener {
                 mainScope.launch {
                     try {
-                        sink.success(true)
+                        sink.success(withDeviceContext(emptyMap()))
                     } catch (error: Throwable) {
                         Log.e(TAG, "Failed to deliver session ready to Flutter", error)
                     }
@@ -139,9 +139,13 @@ class AppspikeRemoteConfigPlugin :
         ) { initResult ->
             launchGuarded(result) {
                 when (initResult) {
-                    is InitResult.Success -> result.success(mapOf("status" to "success"))
+                    is InitResult.Success -> result.success(
+                        withDeviceContext(mapOf("status" to "success"))
+                    )
                     is InitResult.Error -> result.success(
-                        mapOf("status" to "error", "message" to initResult.message)
+                        withDeviceContext(
+                            mapOf("status" to "error", "message" to initResult.message)
+                        )
                     )
                 }
             }
@@ -156,7 +160,7 @@ class AppspikeRemoteConfigPlugin :
         }
         launchGuarded(result) {
             remoteConfig.setCustomSignals(builder.build())
-            result.success(null)
+            result.success(withDeviceContext(emptyMap()))
         }
     }
 
@@ -202,7 +206,20 @@ class AppspikeRemoteConfigPlugin :
         map["minimumFetchIntervalSeconds"] =
             info.configSettings.minimumFetchIntervalSeconds
         if (updated != null) map["updated"] = updated
-        return map
+        return withDeviceContext(map)
+    }
+
+    private fun withDeviceContext(answer: Map<String, Any?>): Map<String, Any?> {
+        val context = AppSpike.deviceContext()
+        return answer + ("deviceContext" to mapOf(
+            "deviceId" to context.appSpikeId,
+            "appId" to context.appId,
+            "platform" to context.platform,
+            "appVersion" to context.appVersion,
+            "appBuild" to context.appBuild,
+            "country" to context.country,
+            "language" to context.language,
+        ))
     }
 
     private fun sourceName(source: ValueSource): String = when (source) {
@@ -212,11 +229,13 @@ class AppspikeRemoteConfigPlugin :
     }
 
     private fun fail(result: Result, error: Throwable) {
-        val details = if (error is RemoteConfigThrottledException) {
-            mapOf("throttleEndTimeMillis" to error.throttleEndTimeMillis)
-        } else {
-            null
-        }
+        val details = withDeviceContext(
+            if (error is RemoteConfigThrottledException) {
+                mapOf("throttleEndTimeMillis" to error.throttleEndTimeMillis)
+            } else {
+                emptyMap()
+            }
+        )
         result.error(errorCode(error), error.message, details)
     }
 

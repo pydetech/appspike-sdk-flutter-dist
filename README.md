@@ -26,7 +26,7 @@ dependencies:
   appspike_remote_config:
     git:
       url: https://github.com/pydetech/appspike-sdk-flutter-dist.git
-      ref: 1.5.0
+      ref: 1.5.1
 ```
 
 The native binaries ship inside the plugin, so no extra Maven repository,
@@ -102,7 +102,7 @@ remoteConfig.onConfigUpdated.listen((update) {
 ## Why AppSpike Remote Config?
 
 - **A free, direct replacement for Firebase Remote Config.** The fetch/activate lifecycle and the typed accessors are the same, and nothing meters your fetches. Firebase Remote Config bills $0.06 per 10K fetches past 100K/day. AppSpike Remote Config is free at any scale.
-- **Targeting is evaluated on the device.** Signals (custom signals, country, language, app version) never leave it. The SDK downloads the whole published template once and evaluates conditions locally. Firebase Remote Config evaluates server-side on every fetch.
+- **Targeting is evaluated on the device.** Custom signals never leave it. The SDK downloads the whole published template once and evaluates conditions locally. Firebase Remote Config evaluates server-side on every fetch.
 - **Works offline.** The last activated config keeps serving with no network, and changed signals or crossed time boundaries take effect on the next fetch cycle even offline.
 - **Migration is mechanical.** The public API mirrors `firebase_remote_config`'s Dart surface method-for-method. There is a mapping table below.
 
@@ -131,7 +131,7 @@ Move your config template in the console first. After that the value API is iden
 | Minimum fetch interval | ✅ | ✅ |
 | Exponential backoff on failure | ✅ | ✅ |
 | Price at scale | 100K fetches/day free, then $0.06 per 10K | Free, no fetch metering |
-| Config import | ❌ No import path from other providers | ✅ One-click import from Firebase |
+| Config import | ❌ No import path from other providers | ✅ Import from a Firebase file |
 | Version history & rollback | ✅ | ✅ |
 | Real-time config updates | ✅ Real-time Remote Config | ✅ (push setup required) |
 | A/B testing | ✅ Firebase A/B Testing | ✅ Via percentage conditions |
@@ -163,7 +163,7 @@ dependencies:
   appspike_remote_config:
     git:
       url: https://github.com/pydetech/appspike-sdk-flutter-dist.git
-      ref: 1.5.0
+      ref: 1.5.1
 ```
 
 Only `firebase_remote_config` goes. Drop `firebase_core` as well only if Remote Config was the last Firebase plugin in the app.
@@ -255,6 +255,8 @@ remoteConfig.getAll();
 remoteConfig.onConfigUpdated.listen((update) => print(update.updatedKeys));
 ```
 
+Firebase's update listener fetches new values by itself. AppSpike's does not: it runs when your app activates values it has fetched. Make sure your app calls `fetchAndActivate()` when it starts. Take `activate()` calls out of the listener and keep the rest of its code.
+
 **8. Custom signals.** The Firebase call compiles verbatim.
 
 ```dart
@@ -303,7 +305,7 @@ try {
 | `getValue(key)` | `getValue(key)` | Same |
 | `getAll()` | `getAll()` | Same |
 | `lastFetchTime` / `lastFetchStatus` / `settings` | Same | Same |
-| `onConfigUpdated` | `onConfigUpdated` | Identical |
+| `onConfigUpdated` | `onConfigUpdated` | Identical. It fires when your app activates new values, which arrive at the next fetch |
 | `RemoteConfigValue.asString()/asBool()/asInt()/asDouble()` | Same | Same |
 | `RemoteConfigValue.source` (`ValueSource`) | Same | Same |
 | `RemoteConfigSettings` | `RemoteConfigSettings` | Same (Duration fields) |
@@ -326,7 +328,7 @@ Rules:
      appspike_remote_config:
        git:
          url: https://github.com/pydetech/appspike-sdk-flutter-dist.git
-         ref: 1.5.0
+         ref: 1.5.1
 
 2. Replace all imports of package:firebase_remote_config/firebase_remote_config.dart
    (and package:firebase_core/firebase_core.dart where only Remote Config used it) with:
@@ -344,9 +346,10 @@ Rules:
    - ensureInitialized(), setDefaults(...), setConfigSettings(RemoteConfigSettings(...))
    - setCustomSignals(...), fetch(), activate(), fetchAndActivate()
    - getString/getBool/getInt/getDouble/getValue/getAll
-   - lastFetchTime, lastFetchStatus, settings, onConfigUpdated
+   - lastFetchTime, lastFetchStatus, settings
    - RemoteConfigValue (asString/asBool/asInt/asDouble, source)
    - RemoteConfigSettings, RemoteConfigFetchStatus, ValueSource, RemoteConfigUpdate
+   onConfigUpdated keeps its name and type, and rule 7 says what to change in its listener.
 
 5. Replace Firebase error handling:
    - FirebaseException with code 'throttled' → on RemoteConfigThrottledException
@@ -354,6 +357,11 @@ Rules:
 
 6. Remove any Firebase Analytics or A/B Testing integration code that depends on
    Remote Config — those are Firebase-specific.
+
+7. Firebase's update listener fetches new values by itself. AppSpike's does not: it runs
+   when the app activates values it has fetched. Make sure the app calls
+   fetchAndActivate() when it starts, and add the call where it is missing. Take
+   activate calls out of the listener and keep the rest of its code.
 
 Apply these changes to every file in the project. After migrating, verify with
 `flutter analyze` and run the tests.
@@ -384,6 +392,21 @@ Apply these changes to every file in the project. After migrating, verify with
 | `lastFetchTime` / `lastFetchStatus` / `settings` | Fetch metadata |
 | `onConfigUpdated` | `Stream<RemoteConfigUpdate>` of changed-key sets |
 | `reset()` | Clear all config state |
+
+## Privacy
+
+The plugin sends AppSpike only what it needs to deliver your config:
+
+- The AppSpike ID, which AppSpike generates for this install of your app, and the install's access tokens.
+- At initialize, your app, its version, the OS version, the device model, the locale and the SDK version.
+
+It reads no advertising ID, vendor ID or hardware ID. Custom signals stay on the device, and the country that country conditions use is worked out from the request's IP address for one answer and never stored by AppSpike.
+
+The SDK does not track your app's users, and it does not ask them for consent. It stores the AppSpike ID on the device. You decide whether the law requires consent before the SDK starts. If it does, get it first.
+
+Its iOS build carries an Apple privacy manifest (`PrivacyInfo.xcprivacy`) that declares the data the SDK collects and that it does not track, and Xcode adds it to your app's privacy report.
+
+For the data the AppSpike SDKs process, see [Privacy: what the SDKs process](https://appspike.dev/docs/privacy). You are responsible for your app's store declarations.
 
 ## Requirements
 

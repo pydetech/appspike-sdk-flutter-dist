@@ -6,6 +6,9 @@ import AppSpikeSDKCore
 import Combine
 import CryptoKit
 import Foundation
+import Foundation/*.Bundle*/
+import Foundation/*.ProcessInfo*/
+import Foundation/*.URL*/
 import Swift
 import SwiftUI
 import _Concurrency

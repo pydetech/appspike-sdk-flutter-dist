@@ -5,7 +5,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'appspike_remote_config'
-  s.version          = '1.5.0'
+  s.version          = '1.5.1'
   s.summary          = 'AppSpike Remote Config for Flutter (iOS).'
   s.description      = <<-DESC
 Firebase Remote Config-compatible remote configuration for Flutter,
@@ -18,6 +18,12 @@ backed by the native AppSpike Remote Config XCFramework.
   s.source_files     = 'Classes/**/*'
   s.vendored_frameworks = 'Frameworks/AppSpikeSDKCore.xcframework',
                           'Frameworks/AppSpikeSDKRemoteConfig.xcframework'
+  # Apple privacy manifest: what the SDK collects and the required-reason
+  # APIs the vendored frameworks call. A resource bundle of its own, so it
+  # reaches the app whether the pod is built as a framework or a library.
+  s.resource_bundles = {
+    'appspike_remote_config_privacy' => ['Resources/PrivacyInfo.xcprivacy']
+  }
   s.dependency 'Flutter'
   s.platform = :ios, '15.0'
 

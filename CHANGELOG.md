@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.5.1
+
+- New: `AppSpike.deviceContext()` returns the install's device context,
+  synchronously. Its `appSpikeId` is the AppSpike ID, the random ID AppSpike
+  assigned to this install: null until the launch's first successful
+  initialize. Send it when asking AppSpike to delete or export the
+  install's data.
+- Remote Config starts loading the config stored on the device at the
+  app's first Remote Config call (getting `AppSpikeRemoteConfig.instance`
+  included) or at `AppSpike.instance.initialize`, whichever comes first,
+  in the background. Reads never wait for it: until it has loaded they
+  give the defaults set in this launch.
+- `AppSpike.instance.initialize` returns its result only once the stored
+  config has loaded, whatever the result (success, failure or a rejected
+  key), so a read after awaiting it serves the stored config.
+- `ensureInitialized()` completes when the stored config has loaded and
+  waits neither for a session nor for `initialize`. Before `initialize`,
+  `activate()`, `setDefaults`, `setCustomSignals`, `setConfigSettings`,
+  `reset()` and the fetch calls go to the native SDK as after it.
+- A fetch with no session tries the network itself, as Firebase's does:
+  `fetch()` and `fetchAndActivate()` outside the minimum fetch interval
+  join the native SDK's running initialize attempt or start one at once,
+  so a fetch made once the network is back succeeds without the
+  session-ready listener (which stays). When that attempt fails, the
+  fetch fails with a `RemoteConfigFetchException` saying why; after a
+  rejected API key it fails at once without trying. A fetch made before
+  `initialize` waits for it, at most the fetch timeout.
+- Only a server's answer that asks to slow down starts the fetch backoff.
+  A lost connection or a timeout no longer does, so a fetch can succeed as
+  soon as the network is back.
+- On iOS, a fetch after the app version or build, the iOS version, the
+  locale or the AppSpike app changed goes to the network, also inside the
+  minimum fetch interval or the backoff.
+- New: the iOS build ships an Apple privacy manifest. It declares no
+  tracking, "other data types" (the AppSpike ID and the device's details)
+  for app functionality, not linked to the user, and the use of
+  `UserDefaults`.
+- Wraps the native AppSpike SDK 1.5.1.
+
 ## 1.5.0
 
 - **Offline start.** A failed `AppSpike.instance.initialize` is no longer

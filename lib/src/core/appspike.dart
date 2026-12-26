@@ -3,8 +3,11 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import '../remote_config/appspike_remote_config.dart'
+    show loadStoredRemoteConfig, resetRemoteConfigForTesting;
 import '../remote_config/internal/remote_config_platform.dart';
 import 'appspike_module.dart';
+import 'session_device_context.dart';
 import 'session_ready_listener_registration.dart';
 
 final class AppSpike {
@@ -25,18 +28,22 @@ final class AppSpike {
   Future<void>? _sessionStart;
   bool _sessionReady = false;
 
+  static SessionDeviceContext deviceContext() =>
+      RemoteConfigPlatform.instance.deviceContext;
+
   bool get isSessionReady => _sessionReady;
 
   Future<InitResult> initialize({
     required String apiKey,
     List<AppSpikeModule> modules = const <AppSpikeModule>[],
   }) async {
-    _sessionReadySubscription ??= _platform.sessionReady.listen(
-      (_) => unawaited(_onSessionReady()),
-      onError: (Object _) {},
-    );
+    _sessionReadySubscription ??= _platform.sessionReady.listen((event) {
+      _platform.acceptDeviceContext(event);
+      unawaited(_onSessionReady());
+    }, onError: (Object _) {});
 
     final pending = _platform.initialize(apiKey: apiKey);
+    final storedConfig = loadStoredRemoteConfig();
 
     for (final module in modules) {
       if (_modules.any((known) => identical(known, module))) continue;
@@ -45,6 +52,7 @@ final class AppSpike {
     }
 
     final result = await pending;
+    await storedConfig;
     if (!result.success) {
       return InitResultError(result.message ?? 'Failed to initialize');
     }
@@ -128,5 +136,7 @@ Future<void> resetAppSpikeForTesting() async {
     .._listeners.clear()
     .._sessionStart = null
     .._sessionReady = false;
+  appSpike._platform.resetDeviceContextForTesting();
   await subscription?.cancel();
+  await resetRemoteConfigForTesting();
 }

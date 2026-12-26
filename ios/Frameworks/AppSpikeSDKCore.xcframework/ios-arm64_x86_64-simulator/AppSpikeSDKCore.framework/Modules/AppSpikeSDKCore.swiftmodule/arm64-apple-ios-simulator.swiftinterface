@@ -3,6 +3,9 @@
 // swift-module-flags: -target arm64-apple-ios15.0-simulator -enable-objc-interop -enable-library-evolution -swift-version 6 -enforce-exclusivity=checked -O -enable-experimental-feature DebugDescriptionMacro -module-name AppSpikeSDKCore -package-name appspike
 // swift-module-flags-ignorable: -no-verify-emitted-module-interface -interface-compiler-version 6.1.2
 import Foundation
+import Foundation/*.Bundle*/
+import Foundation/*.ProcessInfo*/
+import Foundation/*.URL*/
 import Network
 import Swift
 import UIKit
@@ -69,14 +72,14 @@ public struct RemoteConfigUrlResolutionError : Swift.Error {
   public init(message: Swift.String, underlyingError: (any Swift.Error)? = nil)
 }
 public struct SessionDeviceContext : Swift.Sendable {
-  public let deviceId: Swift.String?
+  public let appSpikeId: Swift.String?
   public let appId: Swift.String?
   public let platform: Swift.String
   public let appVersion: Swift.String?
   public let appBuild: Swift.String?
   public let country: Swift.String?
   public let language: Swift.String?
-  public init(deviceId: Swift.String?, appId: Swift.String?, platform: Swift.String, appVersion: Swift.String?, appBuild: Swift.String?, country: Swift.String?, language: Swift.String?)
+  public init(appSpikeId: Swift.String?, appId: Swift.String?, platform: Swift.String, appVersion: Swift.String?, appBuild: Swift.String?, country: Swift.String?, language: Swift.String?)
 }
 @_hasMissingDesignatedInitializers final public class SessionReadyListenerRegistration : @unchecked Swift.Sendable {
   final public func remove()

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../../core/session_device_context.dart';
 import '../exceptions.dart';
 import '../remote_config_status.dart';
 import '../remote_config_value.dart';
@@ -41,6 +42,19 @@ final class RemoteConfigPlatform {
   Stream<Set<String>>? _updateStream;
   Stream<Object?>? _sessionReadyStream;
 
+  SessionDeviceContext _deviceContext = deviceContextBeforeSession();
+
+  SessionDeviceContext get deviceContext => _deviceContext;
+
+  void acceptDeviceContext(Object? answer) {
+    final context = deviceContextFromWire(answer, _deviceContext.platform);
+    if (context != null) _deviceContext = context;
+  }
+
+  void resetDeviceContextForTesting() {
+    _deviceContext = deviceContextBeforeSession();
+  }
+
   Stream<Set<String>> get configUpdates => _updateStream ??= _updates
       .receiveBroadcastStream()
       .map((event) => _asStringSet(event));
@@ -55,6 +69,7 @@ final class RemoteConfigPlatform {
       'initialize',
       <String, Object?>{'apiKey': apiKey},
     );
+    acceptDeviceContext(result);
     final status = result?['status'] as String?;
     return (
       success: status == 'success',
@@ -77,10 +92,13 @@ final class RemoteConfigPlatform {
   });
 
   Future<void> setCustomSignals(Map<String, String?> signals) async {
-    await _guarded(
-      () => _channel.invokeMethod<void>('setCustomSignals', <String, Object?>{
-        'signals': signals,
-      }),
+    acceptDeviceContext(
+      await _guarded(
+        () => _channel.invokeMethod<Object?>(
+          'setCustomSignals',
+          <String, Object?>{'signals': signals},
+        ),
+      ),
     );
   }
 
@@ -106,6 +124,7 @@ final class RemoteConfigPlatform {
     final result = await _guarded(
       () => _channel.invokeMapMethod<String, Object?>(method, arguments),
     );
+    acceptDeviceContext(result);
     return _decodeState(result);
   }
 
@@ -115,6 +134,7 @@ final class RemoteConfigPlatform {
     final result = await _guarded(
       () => _channel.invokeMapMethod<String, Object?>(method, null),
     );
+    acceptDeviceContext(result);
     return (
       updated: result?['updated'] as bool? ?? false,
       state: _decodeState(result),
@@ -125,6 +145,7 @@ final class RemoteConfigPlatform {
     try {
       return await call();
     } on PlatformException catch (exception) {
+      acceptDeviceContext(exception.details);
       if (exception.code == 'throttled') {
         throw RemoteConfigThrottledException(
           exception.message ?? 'Fetch throttled',
