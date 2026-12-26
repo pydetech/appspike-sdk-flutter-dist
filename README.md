@@ -99,6 +99,76 @@ remoteConfig.onConfigUpdated.listen((update) {
 });
 ```
 
+## Real-time updates
+
+Published changes can reach your app within moments, through your own Firebase Cloud Messaging. Apps that do not set this up get them at their next fetch.
+
+Needs a version after 1.5.1. Subscribe to the topic only once your app calls `handleRealtimeMessage`.
+
+First connect your Firebase project on the dashboard, under **Remote Config**, then **Real-time updates**, and copy your project's topic there. The [setup guide](https://appspike.dev/docs/remote-config/real-time-updates) goes through it. Firebase's side of the app is in [Firebase Cloud Messaging setup for Flutter](https://firebase.google.com/docs/cloud-messaging/flutter/get-started).
+
+On iOS, give Firebase your app's APNs key, and in Xcode turn on the **Push Notifications** capability and the **Remote notifications** background mode.
+
+Then, in your app:
+
+1. Subscribe to the topic at every app start.
+2. Hand every data message to `handleRealtimeMessage` first, and stop when it returns `true`.
+3. Register an update listener and call `activate()` in it, or activate at a moment you choose.
+
+```dart
+import 'package:appspike_remote_config/appspike_remote_config.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/widgets.dart';
+
+final remoteConfig = AppSpikeRemoteConfig.instance;
+
+// 2. AppSpike first, in the background too. True: the message was AppSpike's
+@pragma('vm:entry-point')
+Future<void> onBackgroundMessage(RemoteMessage message) async {
+  if (remoteConfig.handleRealtimeMessage(message.data)) return;
+  // Your app's own messages
+}
+
+// Just after launch an iPhone may not be ready to subscribe, so try again
+Future<void> subscribe(String topic) async {
+  for (final seconds in [0, 1, 2, 4, 8, 16, 32]) {
+    await Future<void>.delayed(Duration(seconds: seconds));
+    try {
+      return await FirebaseMessaging.instance.subscribeToTopic(topic);
+    } catch (error) {
+      debugPrint('Not subscribed yet: $error');
+    }
+  }
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+
+  FirebaseMessaging.onBackgroundMessage(onBackgroundMessage);
+  FirebaseMessaging.onMessage.listen((message) {
+    if (remoteConfig.handleRealtimeMessage(message.data)) return;
+    // Your app's own messages
+  });
+
+  // 3. Use the new values, now or at a moment you choose
+  remoteConfig.onConfigUpdated.listen(
+    (update) => remoteConfig.activate(),
+    onError: (Object error) => debugPrint('Real-time fetch failed: $error'),
+  );
+
+  // 1. Your project's topic, at every app start. Not awaited: it needs a connection
+  subscribe('appspike-rc-pq7Kd2mN9xQa');
+
+  // Then AppSpike.instance.initialize and runApp, as in the Quick Start
+}
+```
+
+The background handler may call `handleRealtimeMessage` before `AppSpike.instance.initialize`. Keep the `onError` handler: without it, a real-time fetch that fails is an uncaught error.
+
+A device that misses an update gets it at its next fetch, so keep fetching when your app starts.
+
 ## Why AppSpike Remote Config?
 
 - **A free, direct replacement for Firebase Remote Config.** The fetch/activate lifecycle and the typed accessors are the same, and nothing meters your fetches. Firebase Remote Config bills $0.06 per 10K fetches past 100K/day. AppSpike Remote Config is free at any scale.
@@ -127,7 +197,7 @@ Move your config template in the console first. After that the value API is iden
 | App version / build targeting | ✅ | ✅ |
 | Date/time conditions | ✅ | ✅ |
 | Regex matching | ✅ | ✅ |
-| Config update stream (`onConfigUpdated`) | ✅ | ✅ (on activate) |
+| Config update stream (`onConfigUpdated`) | ✅ | ✅ |
 | Minimum fetch interval | ✅ | ✅ |
 | Exponential backoff on failure | ✅ | ✅ |
 | Price at scale | 100K fetches/day free, then $0.06 per 10K | Free, no fetch metering |
@@ -255,7 +325,7 @@ remoteConfig.getAll();
 remoteConfig.onConfigUpdated.listen((update) => print(update.updatedKeys));
 ```
 
-Firebase's update listener fetches new values by itself. AppSpike's does not: it runs when your app activates values it has fetched. Make sure your app calls `fetchAndActivate()` when it starts. Take `activate()` calls out of the listener and keep the rest of its code.
+Firebase's update listener fetches new values by itself. AppSpike's does so once you set up [real-time updates](#real-time-updates). Without them it runs when your app activates values it has fetched. Either way, make sure your app calls `fetchAndActivate()` when it starts. `activate()` calls in the listener can stay.
 
 **8. Custom signals.** The Firebase call compiles verbatim.
 
@@ -305,7 +375,7 @@ try {
 | `getValue(key)` | `getValue(key)` | Same |
 | `getAll()` | `getAll()` | Same |
 | `lastFetchTime` / `lastFetchStatus` / `settings` | Same | Same |
-| `onConfigUpdated` | `onConfigUpdated` | Identical. It fires when your app activates new values, which arrive at the next fetch |
+| `onConfigUpdated` | `onConfigUpdated` | Identical. It fires when your app activates new values, and after a [real-time](#real-time-updates) fetch |
 | `RemoteConfigValue.asString()/asBool()/asInt()/asDouble()` | Same | Same |
 | `RemoteConfigValue.source` (`ValueSource`) | Same | Same |
 | `RemoteConfigSettings` | `RemoteConfigSettings` | Same (Duration fields) |
@@ -349,7 +419,7 @@ Rules:
    - lastFetchTime, lastFetchStatus, settings
    - RemoteConfigValue (asString/asBool/asInt/asDouble, source)
    - RemoteConfigSettings, RemoteConfigFetchStatus, ValueSource, RemoteConfigUpdate
-   onConfigUpdated keeps its name and type, and rule 7 says what to change in its listener.
+   onConfigUpdated keeps its name and type, and rule 7 says when it runs.
 
 5. Replace Firebase error handling:
    - FirebaseException with code 'throttled' → on RemoteConfigThrottledException
@@ -358,10 +428,11 @@ Rules:
 6. Remove any Firebase Analytics or A/B Testing integration code that depends on
    Remote Config — those are Firebase-specific.
 
-7. Firebase's update listener fetches new values by itself. AppSpike's does not: it runs
-   when the app activates values it has fetched. Make sure the app calls
-   fetchAndActivate() when it starts, and add the call where it is missing. Take
-   activate calls out of the listener and keep the rest of its code.
+7. Firebase's update listener fetches new values by itself. AppSpike's does so once
+   real-time updates are set up (the README's Real-time updates section). Without them it
+   runs when the app activates values it has fetched. Make sure the app calls
+   fetchAndActivate() when it starts, and add the call where it is missing. activate()
+   calls in the listener can stay.
 
 Apply these changes to every file in the project. After migrating, verify with
 `flutter analyze` and run the tests.
@@ -390,7 +461,8 @@ Apply these changes to every file in the project. After migrating, verify with
 | `getAll()` | Every key (remote + defaults) |
 | `getKeysByPrefix(prefix)` | Key lookup by prefix |
 | `lastFetchTime` / `lastFetchStatus` / `settings` | Fetch metadata |
-| `onConfigUpdated` | `Stream<RemoteConfigUpdate>` of changed-key sets |
+| `onConfigUpdated` | `Stream<RemoteConfigUpdate>` of changed-key sets. A failed real-time fetch is an error of the stream |
+| `handleRealtimeMessage(Map<String, dynamic> data)` | Hands a Firebase message to the SDK, for [real-time updates](#real-time-updates) → `bool` it was AppSpike's |
 | `reset()` | Clear all config state |
 
 ## Privacy
